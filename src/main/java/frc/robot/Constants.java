@@ -1,79 +1,131 @@
+// Copyright (c) FIRST and other WPILib contributors.
+// Open Source Software; you can modify and/or share it under the terms of
+// the WPILib BSD license file in the root directory of this project.
+
 package frc.robot;
 
-import edu.wpi.first.math.util.Units;
-
+/**
+ * The Constants class provides a convenient place for teams to hold robot-wide numerical or boolean
+ * constants. This class should not be used for any other purpose. All constants should be declared
+ * globally (i.e. public static). Do not put anything functional in this class.
+ *
+ * <p>It is advised to statically import this class (or one of its inner classes) wherever the
+ * constants are needed, to reduce verbosity.
+ */
 public final class Constants {
-  private Constants() {}
 
-  public static final class OIConstants {
-    public static final int kDriverPort = 0;   // Xbox
-    public static final int kOperatorPort = 1; // Logitech Extreme 3D Pro
-    public static final double kXboxDeadband = 0.08;
-    public static final double kJoyDeadband = 0.10;
+  public static class controller {
+    public static final int kDriverControllerPort = 1;     // Xbox
+    public static final int kOperatorJoystickPort = 0;     // Logitech Extreme 3D Pro
   }
 
-  public static final class ClimberConstants {
-    public static final int kLeftId = 1, kRightId = 0;
-    public static final boolean kLeftInverted = false, kRightInverted = true;
-    public static final double kSlowSpeed = 0.04, kFastSpeed = 0.60;
+  // ===========================================================================
+  //  CLIMBER: 2 CIM motors, each on a Victor SPX (CAN)
+  //  !! CAN IDs are PLACEHOLDERS - set them to match Phoenix Tuner !!
+  // ===========================================================================
+  public static class Climber {
+    public static final int kLeftVictorId = 1;
+    public static final int kRightVictorId = 0;
+
+    /** Flip these if the climber goes the wrong way. */
+    public static final boolean kLeftInverted = false;
+    public static final boolean kRightInverted = true;   // mirrored on the robot
+
+    /** Max output when driven by hand (safety). */
+    public static final double kMaxManualOutput = 1.0;
+
+    // Optional quadrature encoder on the roboRIO DIO ports for position PID.
+    // Victors have NO encoder input, so use -1 if you have no encoder (open loop only).
+    public static final int kEncoderChannelA = -1;
+    public static final int kEncoderChannelB = -1;
+    /** Climber travel per encoder pulse, in the unit you want (here: inches of rope/arm). */
+    public static final double kDistancePerPulse = 0.01;
+
+    // Default (predetermined) position PID. Output is -1..1, input is the unit above.
+    public static final double kP = 0.15;
+    public static final double kI = 0.0;
+    public static final double kD = 0.0;
+    public static final double kPositionToleranceUnits = 0.5;
+
+    // Preset positions (same unit as kDistancePerPulse)
+    public static final double kStowedPosition = 0.0;
+    public static final double kExtendedPosition = 20.0;
+    public static final double kClimbedPosition = 2.0;
   }
 
-  public static final class ElbowConstants {
+  // ===========================================================================
+  //  ELBOW: 1 NEO on a SPARK Flex
+  //  !! CAN ID is a PLACEHOLDER !!
+  // ===========================================================================
+  public static class Elbow {
     public static final int kMotorId = 5;
     public static final boolean kInverted = false;
-    public static final int kCurrentLimit = 40;
-    public static final double kGearRatio = 100.0;
-    public static final double kDegPerRot = 360.0 / kGearRatio;
+    public static final int kCurrentLimitAmps = 40;
 
-    public static final double kMinDeg = 0.0, kMaxDeg = 120.0, kStartDeg = 0.0;
+    /** Motor rotations per ONE rotation of the elbow joint (gearbox / chain reduction). */
+    public static final double kGearRatio = 100.0;
+    /** Degrees of elbow movement per motor rotation (computed). */
+    public static final double kDegreesPerMotorRotation = 360.0 / kGearRatio;
+
+    /** The elbow MUST start every match at this angle: the NEO encoder is zeroed at boot. */
+    public static final double kStartAngleDeg = 0.0;
+    public static final double kMinAngleDeg = 0.0;
+    public static final double kMaxAngleDeg = 120.0;
+
+    /** Manual control: how fast the stick moves the target. */
     public static final double kManualMaxDegPerSec = 60.0;
+    public static final double kStickDeadband = 0.1;
+
+    // Default (predetermined) position PID. Input = degrees, output = -1..1 duty cycle.
+    // kP 0.02 -> full power at 50 deg of error. START LOW, then tune on the real robot.
+    public static final double kP = 0.02;
+    public static final double kI = 0.0;
+    public static final double kD = 0.001;
+    /** Gravity feedforward in VOLTS at horizontal (applied as kG * cos(angle); 0 deg = horizontal). */
+    public static final double kG = 0.0;
+    public static final double kMaxOutput = 0.5;   // limits PID power while tuning
     public static final double kToleranceDeg = 2.0;
 
-    public static final double kP = 0.02, kI = 0.0, kD = 0.001, kG = 0.0;
-    public static final double kMaxOutput = 0.5;
-
-    public static final double kStowDeg = 0.0, kMidDeg = 60.0, kHighDeg = 110.0;
-  }
-  
-  public static final class ElevatorConstants {
-    public static final int[] kMotorIds = {10, 11, 12, 13};
-    public static final boolean kLeaderInverted = false;
-    public static final boolean[] kFollowerInverted = {false, true, false, true};
-    public static final int kCurrentLimit = 50;
-
-    public static final double kReduction = 25.0;
-    public static final double kDrumDiameterM = Units.inchesToMeters(2.0);
-    public static final double kCascadeMultiplier = 2.0;
-    public static final double kMetersPerRot =
-        (Math.PI * kDrumDiameterM / kReduction) * kCascadeMultiplier;
-
-    public static final double kMinM = 0.0, kMaxM = Units.inchesToMeters(40.0);
-    public static final double kStowM = kMinM, kMidM = Units.inchesToMeters(20.0), kHighM = kMaxM;
-
-    public static final double kMaxVelMps = 1.0, kMaxAccelMps2 = 2.0;
-    public static final double kMaxGoalLeadM = Units.inchesToMeters(6.0);
-    public static final double kMinSpeedScale = 0.25;
-
-    public static final double kS = 0.10, kG = 0.40;
-    public static final double kV = 12.0 / ((6784.0 / 60.0) * kMetersPerRot);
-    public static final double kP = 20.0, kI = 0.0, kD = 0.5;
-    public static final double kPosTolM = Units.inchesToMeters(0.4), kVelTolMps = 0.05;
+    // Preset angles
+    public static final double kStowAngleDeg = 0.0;
+    public static final double kMidAngleDeg = 60.0;
+    public static final double kHighAngleDeg = 110.0;
   }
 
-  public static final class SwerveConstants {
-    public static final double kMaxSpeedMps = 4.5;
-    public static final double kTranslationScale = 0.8;
-  }
+  // ===========================================================================
+  //  LIMELIGHT 3 (AprilTags)
+  // ===========================================================================
+  public static class Vision {
+    /** Must match the camera hostname/name set in the Limelight web UI (default "limelight"). */
+    public static final String kLimelightName = "limelight";
+    public static final int kAprilTagPipeline = 0;
 
-  public static final class VisionConstants {
-    public static final String kName = "limelight";
-    public static final int kPipeline = 0;
-    public static final double kCamForwardM = 0.30, kCamSideM = 0.0, kCamUpM = 0.50;
-    public static final double kCamRollDeg = 0.0, kCamPitchDeg = 25.0, kCamYawDeg = 0.0;
+    // Camera position relative to the robot center (meters / degrees).
+    // Forward +, Left +, Up +. Roll/Pitch/Yaw in degrees. MEASURE YOURS!
+    public static final double kCamForwardM = 0.30;
+    public static final double kCamSideM = 0.0;
+    public static final double kCamUpM = 0.50;
+    public static final double kCamRollDeg = 0.0;
+    public static final double kCamPitchDeg = 25.0;
+    public static final double kCamYawDeg = 0.0;
+
+    /** Used for the distance-from-ty estimate. Height of the AprilTag center (meters). */
     public static final double kTagHeightM = 1.45;
 
-    public static final double kAimP = 0.03, kAimI = 0.0, kAimD = 0.0015;
-    public static final double kAimTolDeg = 1.5, kAimMaxOut = 0.6;
-    public static final double kMaxTagDistM = 4.0, kMaxYawRateDegPerSec = 720.0;
+    // Default aim PID: input = tx in degrees, output = rotation command -1..1
+    public static final double kAimP = 0.03;
+    public static final double kAimI = 0.0;
+    public static final double kAimD = 0.0015;
+    public static final double kAimToleranceDeg = 1.5;
+    public static final double kAimMaxOutput = 0.6;
+
+    // Default range PID: input = distance error in meters, output = forward command -1..1
+    public static final double kRangeP = 0.8;
+    public static final double kRangeI = 0.0;
+    public static final double kRangeD = 0.0;
+
+    // Reject pose estimates that are likely bad.
+    public static final double kMaxTagDistanceM = 4.0;
+    public static final double kMaxYawRateDegPerSec = 720.0;
   }
 }
