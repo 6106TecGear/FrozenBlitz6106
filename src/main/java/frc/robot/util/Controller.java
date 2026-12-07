@@ -3,10 +3,12 @@ package frc.robot.util;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Joystick;
 import edu.wpi.first.wpilibj.XboxController;
-import frc.robot.Constants.ElevatorConstants;
-import frc.robot.Constants.OIConstants;
 
 public class Controller {
+  private static final double kXboxDeadband = 0.08;
+  private static final double kJoyDeadband = 0.08;
+  private static final double kMinSpeedScale = 0.25;
+
   private final XboxController m_xbox;
   private final Joystick m_joy;
 
@@ -29,19 +31,19 @@ public class Controller {
   public double leftXRaw()  { return m_xbox.getLeftX(); }
   public double leftYRaw()  { return -m_xbox.getLeftY(); }
   public double rightXRaw() { return m_xbox.getRightX(); }
-  public double leftX()     { return MathUtil.applyDeadband(leftXRaw(), OIConstants.kXboxDeadband); }
-  public double leftY()     { return MathUtil.applyDeadband(leftYRaw(), OIConstants.kXboxDeadband); }
-  public double rightX()    { return MathUtil.applyDeadband(rightXRaw(), OIConstants.kXboxDeadband); }
+  public double leftX()     { return MathUtil.applyDeadband(leftXRaw(), kXboxDeadband); }
+  public double leftY()     { return MathUtil.applyDeadband(leftYRaw(), kXboxDeadband); }
+  public double rightX()    { return MathUtil.applyDeadband(rightXRaw(), kXboxDeadband); }
 
   // Extreme 3D Pro
   public double joyY() {
-    return m_joy == null ? 0.0 : MathUtil.applyDeadband(-m_joy.getRawAxis(1), OIConstants.kJoyDeadband);
+    return m_joy == null ? 0.0 : MathUtil.applyDeadband(-m_joy.getRawAxis(1), kJoyDeadband);
   }
 
   public double joySpeedScale() {
     if (m_joy == null) return 1.0;
     double slider01 = (1.0 - m_joy.getRawAxis(3)) / 2.0; // 0 (back) to 1 (forward)
-    return MathUtil.interpolate(ElevatorConstants.kMinSpeedScale, 1.0, slider01);
+    return MathUtil.interpolate(kMinSpeedScale, 1.0, slider01);
   }
 
   public boolean joyTrigger()      { return joyBtn(1); }

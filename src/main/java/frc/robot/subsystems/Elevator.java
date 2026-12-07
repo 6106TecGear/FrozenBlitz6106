@@ -11,6 +11,7 @@ import com.revrobotics.spark.config.SparkFlexConfig;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ElevatorFeedforward;
 import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
@@ -21,12 +22,15 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.DoubleSupplier;
 
 public class Elevator extends SubsystemBase {
   private static final double kDtSeconds = 0.02;
 
   private SparkFlex m_leader;
+  private final List<SparkFlex> m_followers = new ArrayList<>();
   private RelativeEncoder m_enc;
   private ElevatorSim m_sim;
 
@@ -42,6 +46,12 @@ public class Elevator extends SubsystemBase {
 
   private double m_goalM = Constants.ElevatorConstants.kMinM;
   private boolean m_wasDisabled = true;
+
+  // Slow open-loop test mode + stall/stop protection
+  private boolean m_openLoopTestMode = true;
+  private double m_testDutyCycle = 0.0;
+  private final Debouncer m_stallDebouncer = new Debouncer(Constants.ElevatorConstants.kStallDebounceSec);
+  private int m_stalledDir = 0; // +1 stalled going up, -1 stalled going down, 0 not stalled
 
   public Elevator() {
     int[] ids = Constants.ElevatorConstants.kMotorIds;
@@ -61,6 +71,7 @@ public class Elevator extends SubsystemBase {
         SparkFlexConfig fCfg = baseCfg();
         fCfg.follow(m_leader, Constants.ElevatorConstants.kFollowerInverted[i]);
         follower.configure(fCfg, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
+        m_followers.add(follower);
       }
     } else {
       double drumRad =
@@ -83,8 +94,9 @@ public class Elevator extends SubsystemBase {
   private static SparkFlexConfig baseCfg() {
     SparkFlexConfig cfg = new SparkFlexConfig();
     cfg.idleMode(IdleMode.kBrake)
-    .smartCurrentLimit(Constants.ElevatorConstants.kCurrentLimit)
-    .voltageCompensation(12.0);
+        .smartCurrentLimit(Constants.ElevatorConstants.kCurrentLimit)
+        .openLoopRampRate(Constants.ElevatorConstants.kRampRateSec)
+        .voltageCompensation(12.0);
     return cfg;
   }
   
@@ -101,7 +113,31 @@ public class Elevator extends SubsystemBase {
   }
 
   public void setGoalM(double meters) {
+    m_openLoopTestMode = false;
     m_goalM = MathUtil.clamp(meters, Constants.ElevatorConstants.kMinM, Constants.ElevatorConstants.kMaxM);
+  }
+
+  public boolean isStalled() {
+    return m_stalledDir != 0;
+  }
+
+  public void clearStall() {
+    m_stalledDir = 0;
+    m_stallDebouncer.calculate(false);
+  }
+
+  /** Slow controlled open-loop test command (clamped to kTestMaxDutyCycle, stops on chain stop). */
+  public Command openLoopTestCommand(DoubleSupplier dutyCycleSupplier) {
+    return run(
+            () -> {
+              m_openLoopTestMode = true;
+              m_testDutyCycle =
+                  MathUtil.clamp(
+                      dutyCycleSupplier.getAsDouble(),
+                      -Constants.ElevatorConstants.kTestMaxDutyCycle,
+                      Constants.ElevatorConstants.kTestMaxDutyCycle);
+            })
+        .finallyDo(() -> m_testDutyCycle = 0.0);
   }
 
   public void zero() {
@@ -144,8 +180,15 @@ public class Elevator extends SubsystemBase {
     double volts = 0.0;
     if (disabled) {
       m_goalM = pos;
+      m_testDutyCycle = 0.0;
       m_pid.reset(pos, vel);
+      clearStall();
       m_wasDisabled = true;
+    } else if (m_openLoopTestMode) {
+      volts = MathUtil.clamp(m_testDutyCycle * 12.0, -12.0, 12.0);
+      m_goalM = pos;
+      m_pid.reset(pos, vel);
+      m_wasDisabled = false;
     } else {
       if (m_wasDisabled) {
         m_pid.reset(pos, vel);
@@ -157,6 +200,38 @@ public class Elevator extends SubsystemBase {
       volts = MathUtil.clamp(pidOut + ffOut, -12.0, 12.0);
     }
 
+    double leaderAmps = RobotBase.isReal() ? m_leader.getOutputCurrent() : 0.0;
+    double followerAmps = 0.0;
+    if (RobotBase.isReal()) {
+      for (SparkFlex f : m_followers) {
+        followerAmps = Math.max(followerAmps, f.getOutputCurrent());
+      }
+    }
+    double maxAmps = Math.max(leaderAmps, followerAmps);
+
+    int cmdDir = Math.abs(volts) > 0.25 ? (int) Math.signum(volts) : 0;
+    if (cmdDir != 0 && m_stalledDir != 0 && cmdDir != m_stalledDir) {
+      // Moving in the opposite direction clears the physical-stop lock
+      clearStall();
+    }
+
+    boolean stallingNow =
+        cmdDir != 0
+            && maxAmps >= Constants.ElevatorConstants.kStallCurrentAmps
+            && Math.abs(vel) <= Constants.ElevatorConstants.kStallVelThresholdMps;
+    if (m_stallDebouncer.calculate(stallingNow)) {
+      m_stalledDir = cmdDir;
+    }
+
+    if (m_stalledDir != 0 && cmdDir == m_stalledDir) {
+      volts = 0.0;
+    }
+
+    if (Constants.ElevatorConstants.kTrainingWheelsMode) {
+      double maxTestVolts = Constants.ElevatorConstants.kTestMaxDutyCycle * 12.0;
+      volts = MathUtil.clamp(volts, -maxTestVolts, maxTestVolts);
+    }
+
     if (RobotBase.isReal()) {
       m_leader.setVoltage(volts);
     } else {
@@ -164,9 +239,14 @@ public class Elevator extends SubsystemBase {
       m_sim.update(kDtSeconds);
     }
 
+    SmartDashboard.putBoolean("Elevator/TrainingWheels", Constants.ElevatorConstants.kTrainingWheelsMode);
     SmartDashboard.putNumber("Elevator/PosIn", Units.metersToInches(pos));
     SmartDashboard.putNumber("Elevator/GoalIn", Units.metersToInches(m_goalM));
+    SmartDashboard.putNumber("Elevator/VelMps", vel);
     SmartDashboard.putNumber("Elevator/Volts", volts);
+    SmartDashboard.putNumber("Elevator/LeaderAmps", leaderAmps);
+    SmartDashboard.putNumber("Elevator/FollowerAmps", followerAmps);
+    SmartDashboard.putNumber("Elevator/StalledDir", m_stalledDir);
     SmartDashboard.putBoolean("Elevator/AtGoal", atGoal());
   }
 }

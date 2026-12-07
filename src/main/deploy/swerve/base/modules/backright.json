@@ -2,12 +2,12 @@
   "$schema": "https://config.yagsl.com/schemas/module.json",
   "drive": {
     "type": "talonfx_falcon",
-    "id": 5,
+    "id": 8,
     "canbus": ""
   },
   "angle": {
     "type": "sparkmax_neo",
-    "id": 6,
+    "id": 20,
     "canbus": ""
   },
   "inverted": {
@@ -15,12 +15,12 @@
     "angle": false
   },
   "absoluteEncoder": {
-    "type": "revthroughbore_attached",
-    "id": 0,
+    "type": "cancoder",
+    "id": 7,
     "channel": 0,
     "canbus": ""
   },
-  "absoluteEncoderOffset": 0,
+  "absoluteEncoderOffset": 320.00976,
   "absoluteEncoderInverted": false,
   "location": {
     "front": -10,
