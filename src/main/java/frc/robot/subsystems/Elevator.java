@@ -224,9 +224,15 @@ public class Elevator extends SubsystemBase {
         m_wasDisabled = false;
       }
       m_pid.setGoal(m_goalM);
-      double pidOut = m_pid.calculate(pos);
-      double ffOut = m_ff.calculate(m_pid.getSetpoint().velocity);
-      volts = MathUtil.clamp(pidOut + ffOut, -12.0, 12.0);
+      if (m_goalM <= Constants.ElevatorConstants.kMinM + 0.005
+          && pos <= Constants.ElevatorConstants.kMinM + 0.01) {
+        // Resting at the bottom: don't apply kG so it never creeps up on Enable
+        volts = 0.0;
+      } else {
+        double pidOut = m_pid.calculate(pos);
+        double ffOut = m_ff.calculate(m_pid.getSetpoint().velocity);
+        volts = MathUtil.clamp(pidOut + ffOut, -12.0, 12.0);
+      }
     }
 
     double leaderAmps = RobotBase.isReal() ? m_leader.getOutputCurrent() : 0.0;

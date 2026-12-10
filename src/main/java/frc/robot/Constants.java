@@ -63,12 +63,12 @@ public final class Constants {
   }
 
   // ===========================================================================
-  // ELBOW: 1 NEO on a SPARK MAX (CAN ID 23, 100:1 reduction, -45..+135 deg = 180 deg)
+  // ELBOW: 1 NEO on a SPARK MAX (CAN ID 23, 100:1 reduction, full power + kG)
   // ===========================================================================
   public static class Elbow {
     public static final int kMotorId = 23;
     public static final boolean kInverted = false;
-    public static final int kCurrentLimitAmps = 15; // Safe limit during slow testing
+    public static final int kCurrentLimitAmps = 40;
 
     /**
      * Motor rotations per ONE rotation of the elbow joint (gearbox / chain
@@ -79,35 +79,33 @@ public final class Constants {
     public static final double kDegreesPerMotorRotation = 360.0 / kGearRatio;
 
     /**
-     * Soft limits disabled during initial free-jog testing; set true once 0..180 limits are verified.
+     * Soft limits disabled during calibration; set true once 0..180 limits are verified.
      */
     public static final boolean kEnableSoftLimits = false;
     public static final double kStartAngleDeg = 0.0;
     public static final double kMinAngleDeg = 0.0;
     public static final double kMaxAngleDeg = 180.0;
 
-    /** Manual control: slow and controlled (deg/s). */
-    public static final double kManualMaxDegPerSec = 20.0;
+    /** Manual control: responsive speed (deg/s). */
+    public static final double kManualMaxDegPerSec = 60.0;
     public static final double kStickDeadband = 0.1;
 
-    // Stall protection if arm hits an unexpected stop
-    public static final double kStallCurrentAmps = 12.0;
+    // Stall protection (above normal lifting current)
+    public static final double kStallCurrentAmps = 35.0;
     public static final double kStallVelDegPerSec = 2.0;
-    public static final double kStallDebounceSec = 0.10;
+    public static final double kStallDebounceSec = 0.15;
 
     // Default (predetermined) position PID. Input = degrees, output = -1..1 duty
     // cycle.
-    // kP 0.02 -> full power at 50 deg of error. START LOW, then tune on the real
-    // robot.
-    public static final double kP = 0.02;
+    public static final double kP = 0.03;
     public static final double kI = 0.0;
     public static final double kD = 0.001;
     /**
      * Gravity feedforward in VOLTS at horizontal (applied as kG * cos(angle); 0 deg
-     * = horizontal).
+     * = horizontal). Tune live on SmartDashboard "Elbow/kG".
      */
-    public static final double kG = 0.0;
-    public static final double kMaxOutput = 0.20; // Slow & safe 20% max output during testing
+    public static final double kG = 0.8;
+    public static final double kMaxOutput = 1.0; // Full power to lift effector
     public static final double kToleranceDeg = 2.0;
 
     // Preset angles
@@ -198,17 +196,17 @@ public final class Constants {
     public static final double kStallVelThresholdMps = 0.015;
     public static final double kStallDebounceSec = 0.15;
 
-    public static final double kP = 6.0;
+    public static final double kP = 25.0;
     public static final double kI = 0.0;
     public static final double kD = 0.0;
-    public static final double kS = 0.15;
-    public static final double kG = 0.8; // Gravity hold feedforward (tune live on SmartDashboard "Elevator/kG")
-    public static final double kV = 2.0;
+    public static final double kS = 0.25;
+    public static final double kG = 1.5; // Gravity hold feedforward (tune live on SmartDashboard "Elevator/kG")
+    public static final double kV = 3.5;
 
-    public static final double kMaxVelMps = 0.8;
-    public static final double kMaxAccelMps2 = 1.5;
+    public static final double kMaxVelMps = 1.2;
+    public static final double kMaxAccelMps2 = 2.5;
     public static final double kPosTolM = 0.02;
     public static final double kVelTolMps = 0.05;
-    public static final double kMaxGoalLeadM = 0.15;
+    public static final double kMaxGoalLeadM = 0.30;
   }
 }

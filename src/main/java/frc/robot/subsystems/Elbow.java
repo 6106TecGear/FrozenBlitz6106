@@ -46,6 +46,7 @@ public class Elbow extends SubsystemBase {
   private double m_maxOutput = Constants.Elbow.kMaxOutput;
 
   private double m_targetDeg;
+  private boolean m_hasMoved = false;
   private final Debouncer m_stallDebouncer = new Debouncer(Constants.Elbow.kStallDebounceSec);
 
   public Elbow() {
@@ -137,6 +138,7 @@ public class Elbow extends SubsystemBase {
 
   /** Sets the target angle in degrees (clamped to min/max when soft limits are enabled). */
   public void setAngle(double degrees) {
+    m_hasMoved = true;
     if (Constants.Elbow.kEnableSoftLimits) {
       m_targetDeg = MathUtil.clamp(degrees, Constants.Elbow.kMinAngleDeg, Constants.Elbow.kMaxAngleDeg);
     } else {
@@ -196,10 +198,12 @@ public class Elbow extends SubsystemBase {
     // If someone moves the arm while disabled, don't snap back to an old target on enable.
     if (DriverStation.isDisabled()) {
       m_targetDeg = getAngle();
+      m_hasMoved = false;
       m_stallDebouncer.calculate(false);
     } else {
       boolean stalling =
-          m_motor.getOutputCurrent() >= Constants.Elbow.kStallCurrentAmps
+          m_hasMoved
+              && m_motor.getOutputCurrent() >= Constants.Elbow.kStallCurrentAmps
               && Math.abs(getVelocityDegPerSec()) <= Constants.Elbow.kStallVelDegPerSec;
       if (m_stallDebouncer.calculate(stalling)) {
         m_targetDeg = getAngle();
@@ -211,9 +215,14 @@ public class Elbow extends SubsystemBase {
           MathUtil.clamp(m_targetDeg, Constants.Elbow.kMinAngleDeg, Constants.Elbow.kMaxAngleDeg);
     }
 
-    // Gravity feedforward: strongest when the arm is horizontal (0 deg = horizontal).
-    double ffVolts = m_kG * Math.cos(Math.toRadians(getAngle()));
-    m_controller.setSetpoint(m_targetDeg, ControlType.kPosition, ClosedLoopSlot.kSlot0, ffVolts);
+    // Do not apply kG or move on Enable until a movement button is actually pressed
+    if (DriverStation.isDisabled() || !m_hasMoved) {
+      m_motor.setVoltage(0.0);
+    } else {
+      // Gravity feedforward: strongest when the arm is horizontal (0 deg = horizontal).
+      double ffVolts = m_kG * Math.cos(Math.toRadians(getAngle()));
+      m_controller.setSetpoint(m_targetDeg, ControlType.kPosition, ClosedLoopSlot.kSlot0, ffVolts);
+    }
 
     SmartDashboard.putNumber("Elbow/Angle", getAngle());
     SmartDashboard.putNumber("Elbow/Target", m_targetDeg);
