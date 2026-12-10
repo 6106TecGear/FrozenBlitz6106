@@ -20,9 +20,9 @@ import frc.robot.LimelightHelpers;
 public class Robot extends TimedRobot {
   private Command m_autonomousCommand;
   // Xbox port comes from Constants (currently 1; the Extreme 3D is on 0)
-  private final XboxController m_pad = new XboxController(Constants.controller.kDriverControllerPort);
-  private final Climber m_climber;
-  private static final double CLIMBER_TEST_SPEED = 0.08; // very slow
+  // private final XboxController m_pad = new XboxController(Constants.controller.kDriverControllerPort);
+  // private final Climber m_climber;
+  // private static final double CLIMBER_TEST_SPEED = 0.08; // very slow
 
 
   private final RobotContainer m_robotContainer;
@@ -35,7 +35,7 @@ public class Robot extends TimedRobot {
     // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
     m_robotContainer = new RobotContainer();
-    m_climber = m_robotContainer.getClimber();   // the one and only Climber
+    // m_climber = m_robotContainer.getClimber();   // the one and only Climber
   }
 
   /**
@@ -57,7 +57,7 @@ public class Robot extends TimedRobot {
   /** This function is called once each time the robot enters Disabled mode. */
   @Override
   public void disabledInit() {
-    m_climber.stop();
+    // m_climber.stop();
   }
 
   @Override
@@ -91,13 +91,14 @@ public class Robot extends TimedRobot {
   /** This function is called periodically during operator control. */
   @Override
   public void teleopPeriodic() {
-    if (m_pad.getRightBumperButton() && !m_pad.getLeftBumperButton()) {
-      m_climber.setPercent(CLIMBER_TEST_SPEED);      // RB = up
-    } else if (m_pad.getLeftBumperButton() && !m_pad.getRightBumperButton()) {
-      m_climber.setPercent(-CLIMBER_TEST_SPEED);     // LB = down
-    } else {
-      m_climber.stop();
-    }
+    // Climber disabled (no Victor SPX on robot)
+    // if (m_pad.getRightBumperButton() && !m_pad.getLeftBumperButton()) {
+    //   m_climber.setPercent(CLIMBER_TEST_SPEED);      // RB = up
+    // } else if (m_pad.getLeftBumperButton() && !m_pad.getRightBumperButton()) {
+    //   m_climber.setPercent(-CLIMBER_TEST_SPEED);     // LB = down
+    // } else {
+    //   m_climber.stop();
+    // }
   }
 
   @Override

@@ -28,7 +28,7 @@ import frc.robot.subsystems.Vision;
  */
 public class RobotContainer {
   // The robot's subsystems and commands are defined here...
-  private final Climber m_climber = new Climber();
+  // private final Climber m_climber = new Climber(); // Disabled: no Climber/Victor SPX on robot (ID 1 collided with CANCoder FL)
   private final Elbow m_elbow = new Elbow();
   private final Elevator m_elevator = new Elevator();
   private final Swerve m_swerve = new Swerve();
@@ -45,9 +45,9 @@ public class RobotContainer {
    * Lets Robot.java use the SAME climber (never create a second Climber: same CAN
    * IDs).
    */
-  public Climber getClimber() {
-    return m_climber;
-  }
+  // public Climber getClimber() {
+  //   return m_climber;
+  // }
 
   public Swerve getSwerve() {
     return m_swerve;
@@ -92,11 +92,11 @@ public class RobotContainer {
     // m_climber.setDefaultCommand(m_climber.manualCommand(m_controller::triggersDifference));
 
     // Preset positions need an encoder on the climber (see Constants.Climber)
-    if (m_climber.hasEncoder()) {
-      new Trigger(m_controller::yHeld).onTrue(m_climber.extendCommand());
-      new Trigger(m_controller::xHeld).onTrue(m_climber.climbCommand());
-      new Trigger(m_controller::bHeld).onTrue(m_climber.stowCommand());
-    }
+    // if (m_climber.hasEncoder()) {
+    //   new Trigger(m_controller::yHeld).onTrue(m_climber.extendCommand());
+    //   new Trigger(m_controller::xHeld).onTrue(m_climber.climbCommand());
+    //   new Trigger(m_controller::bHeld).onTrue(m_climber.stowCommand());
+    // }
 
     // ---------------- ELEVATOR (Logitech Extreme 3D Pro POV Hat - Profiled PID + kG hold) ----------------
     // Hold Hat Up to raise smoothly, Hat Down to lower smoothly; PID + kG holds height when released.
