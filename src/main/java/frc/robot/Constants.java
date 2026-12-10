@@ -63,13 +63,12 @@ public final class Constants {
   }
 
   // ===========================================================================
-  // ELBOW: 1 NEO on a SPARK Flex
-  // !! CAN ID is a PLACEHOLDER !!
+  // ELBOW: 1 NEO on a SPARK MAX (CAN ID 23, 100:1 reduction, -45..+135 deg = 180 deg)
   // ===========================================================================
   public static class Elbow {
-    public static final int kMotorId = 5;
+    public static final int kMotorId = 23;
     public static final boolean kInverted = false;
-    public static final int kCurrentLimitAmps = 40;
+    public static final int kCurrentLimitAmps = 15; // Safe limit during slow testing
 
     /**
      * Motor rotations per ONE rotation of the elbow joint (gearbox / chain
@@ -80,16 +79,21 @@ public final class Constants {
     public static final double kDegreesPerMotorRotation = 360.0 / kGearRatio;
 
     /**
-     * The elbow MUST start every match at this angle: the NEO encoder is zeroed at
-     * boot.
+     * Soft limits disabled during initial free-jog testing; set true once 0..180 limits are verified.
      */
+    public static final boolean kEnableSoftLimits = false;
     public static final double kStartAngleDeg = 0.0;
     public static final double kMinAngleDeg = 0.0;
-    public static final double kMaxAngleDeg = 120.0;
+    public static final double kMaxAngleDeg = 180.0;
 
-    /** Manual control: how fast the stick moves the target. */
-    public static final double kManualMaxDegPerSec = 60.0;
+    /** Manual control: slow and controlled (deg/s). */
+    public static final double kManualMaxDegPerSec = 20.0;
     public static final double kStickDeadband = 0.1;
+
+    // Stall protection if arm hits an unexpected stop
+    public static final double kStallCurrentAmps = 12.0;
+    public static final double kStallVelDegPerSec = 2.0;
+    public static final double kStallDebounceSec = 0.10;
 
     // Default (predetermined) position PID. Input = degrees, output = -1..1 duty
     // cycle.
@@ -103,13 +107,13 @@ public final class Constants {
      * = horizontal).
      */
     public static final double kG = 0.0;
-    public static final double kMaxOutput = 0.5; // limits PID power while tuning
+    public static final double kMaxOutput = 0.20; // Slow & safe 20% max output during testing
     public static final double kToleranceDeg = 2.0;
 
     // Preset angles
-    public static final double kStowAngleDeg = 0.0;
-    public static final double kMidAngleDeg = 60.0;
-    public static final double kHighAngleDeg = 110.0;
+    public static final double kStowAngleDeg = -45.0;
+    public static final double kMidAngleDeg = 45.0;
+    public static final double kHighAngleDeg = 135.0;
   }
 
   // ===========================================================================
@@ -175,34 +179,34 @@ public final class Constants {
     // follower is inverted {false, true}.
     // Test at low speed first to verify both spin the same mechanical direction!
     public static final boolean[] kFollowerInverted = { false, true };
-    public static final int kCurrentLimit = 40;
+    public static final int kCurrentLimit = 40; // Full torque per NEO Vortex for >20 kg load
 
     public static final double kReduction = 15.0;
     public static final double kMetersPerRot = 0.02;
     public static final double kMinM = 0.0;
     public static final double kMaxM = 1.2;
 
-    // Modo Rueditas de bici: caps max power & smooths acceleration
-    public static final boolean kTrainingWheelsMode = true;
-    public static final double kRampRateSec = 0.25;
-    public static final double kTestUpDutyCycle = 0.12;
+    // Training wheels disabled: full 12V PID + kG hold mode
+    public static final boolean kTrainingWheelsMode = false;
+    public static final double kRampRateSec = 0.15;
+    public static final double kTestUpDutyCycle = 0.22;
     public static final double kTestDownDutyCycle = -0.10;
-    public static final double kTestMaxDutyCycle = 0.18;
+    public static final double kTestMaxDutyCycle = 0.30;
 
-    // Stall / physical-stop detection (chain tensioner / end-stop)
-    public static final double kStallCurrentAmps = 30.0;
+    // Stall / physical-stop detection (above normal lifting current for >20 kg)
+    public static final double kStallCurrentAmps = 38.0;
     public static final double kStallVelThresholdMps = 0.015;
     public static final double kStallDebounceSec = 0.15;
 
-    public static final double kP = 4.0;
+    public static final double kP = 6.0;
     public static final double kI = 0.0;
     public static final double kD = 0.0;
-    public static final double kS = 0.1;
-    public static final double kG = 0.3;
+    public static final double kS = 0.15;
+    public static final double kG = 0.8; // Gravity hold feedforward (tune live on SmartDashboard "Elevator/kG")
     public static final double kV = 2.0;
 
-    public static final double kMaxVelMps = 0.4;
-    public static final double kMaxAccelMps2 = 0.8;
+    public static final double kMaxVelMps = 0.8;
+    public static final double kMaxAccelMps2 = 1.5;
     public static final double kPosTolM = 0.02;
     public static final double kVelTolMps = 0.05;
     public static final double kMaxGoalLeadM = 0.15;

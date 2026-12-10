@@ -34,21 +34,26 @@ public class Elevator extends SubsystemBase {
   private RelativeEncoder m_enc;
   private ElevatorSim m_sim;
 
+  private double m_kP = Constants.ElevatorConstants.kP;
+  private double m_kI = Constants.ElevatorConstants.kI;
+  private double m_kD = Constants.ElevatorConstants.kD;
+  private double m_kG = Constants.ElevatorConstants.kG;
+
   private final ProfiledPIDController m_pid =
       new ProfiledPIDController(
-          Constants.ElevatorConstants.kP,
-          Constants.ElevatorConstants.kI,
-          Constants.ElevatorConstants.kD,
+          m_kP,
+          m_kI,
+          m_kD,
           new TrapezoidProfile.Constraints(
               Constants.ElevatorConstants.kMaxVelMps, Constants.ElevatorConstants.kMaxAccelMps2));
-  private final ElevatorFeedforward m_ff =
-      new ElevatorFeedforward(Constants.ElevatorConstants.kS, Constants.ElevatorConstants.kG, Constants.ElevatorConstants.kV);
+  private ElevatorFeedforward m_ff =
+      new ElevatorFeedforward(Constants.ElevatorConstants.kS, m_kG, Constants.ElevatorConstants.kV);
 
   private double m_goalM = Constants.ElevatorConstants.kMinM;
   private boolean m_wasDisabled = true;
 
-  // Slow open-loop test mode + stall/stop protection
-  private boolean m_openLoopTestMode = true;
+  // Closed-loop PID + kG hold by default (openLoopTestMode only if openLoopTestCommand is used)
+  private boolean m_openLoopTestMode = false;
   private double m_testDutyCycle = 0.0;
   private final Debouncer m_stallDebouncer = new Debouncer(Constants.ElevatorConstants.kStallDebounceSec);
   private int m_stalledDir = 0; // +1 stalled going up, -1 stalled going down, 0 not stalled
@@ -62,6 +67,11 @@ public class Elevator extends SubsystemBase {
       cfg.encoder
           .positionConversionFactor(Constants.ElevatorConstants.kMetersPerRot)
           .velocityConversionFactor(Constants.ElevatorConstants .kMetersPerRot / 60.0);
+      cfg.softLimit
+          .forwardSoftLimit(Constants.ElevatorConstants.kMaxM)
+          .forwardSoftLimitEnabled(true)
+          .reverseSoftLimit(Constants.ElevatorConstants.kMinM)
+          .reverseSoftLimitEnabled(true);
       m_leader.configure(cfg, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
       m_enc = m_leader.getEncoder();
       m_enc.setPosition(Constants.ElevatorConstants.kMinM);
@@ -89,6 +99,11 @@ public class Elevator extends SubsystemBase {
     }
     m_pid.setTolerance(Constants.ElevatorConstants.kPosTolM, Constants.ElevatorConstants.kVelTolMps);
     m_pid.reset(Constants.ElevatorConstants.kMinM, 0.0);
+
+    SmartDashboard.putNumber("Elevator/kP", m_kP);
+    SmartDashboard.putNumber("Elevator/kI", m_kI);
+    SmartDashboard.putNumber("Elevator/kD", m_kD);
+    SmartDashboard.putNumber("Elevator/kG", m_kG);
   }
 
   private static SparkFlexConfig baseCfg() {
@@ -173,6 +188,20 @@ public class Elevator extends SubsystemBase {
 
   @Override
   public void periodic() {
+    // Live PID & kG tuning from SmartDashboard / Glass
+    double p = SmartDashboard.getNumber("Elevator/kP", m_kP);
+    double i = SmartDashboard.getNumber("Elevator/kI", m_kI);
+    double d = SmartDashboard.getNumber("Elevator/kD", m_kD);
+    double g = SmartDashboard.getNumber("Elevator/kG", m_kG);
+    if (p != m_kP || i != m_kI || d != m_kD || g != m_kG) {
+      m_kP = p;
+      m_kI = i;
+      m_kD = d;
+      m_kG = g;
+      m_pid.setPID(m_kP, m_kI, m_kD);
+      m_ff = new ElevatorFeedforward(Constants.ElevatorConstants.kS, m_kG, Constants.ElevatorConstants.kV);
+    }
+
     double pos = getPosM();
     double vel = getVelMps();
     boolean disabled = DriverStation.isDisabled();
@@ -224,6 +253,12 @@ public class Elevator extends SubsystemBase {
     }
 
     if (m_stalledDir != 0 && cmdDir == m_stalledDir) {
+      volts = 0.0;
+    }
+
+    // Software position limits: never move below kMinM or above kMaxM even in open-loop test
+    if ((pos <= Constants.ElevatorConstants.kMinM && volts < 0.0)
+        || (pos >= Constants.ElevatorConstants.kMaxM && volts > 0.0)) {
       volts = 0.0;
     }
 

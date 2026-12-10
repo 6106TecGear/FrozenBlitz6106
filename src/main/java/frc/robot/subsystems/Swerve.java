@@ -6,6 +6,7 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.units.Units;
@@ -50,6 +51,13 @@ public class Swerve extends SubsystemBase {
 
   public void stop() { m_drive.drive(new ChassisSpeeds()); }
   public Command lockCommand() { return run(m_drive::lockPose); }
+
+  /** Points all 4 modules straight forward (0 deg) without driving. */
+  public Command alignForwardCommand() {
+    SwerveModuleState straight = new SwerveModuleState(0.0, Rotation2d.kZero);
+    SwerveModuleState[] states = {straight, straight, straight, straight};
+    return run(() -> m_drive.setModuleStates(states, false));
+  }
 
   public Command zeroGyroCommand() {
     return runOnce(() -> {

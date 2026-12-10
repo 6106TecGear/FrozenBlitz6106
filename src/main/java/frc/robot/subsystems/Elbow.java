@@ -7,12 +7,13 @@ import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.SparkBase.ControlType;
 import com.revrobotics.spark.SparkClosedLoopController;
-import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
+import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
-import com.revrobotics.spark.config.SparkFlexConfig;
+import com.revrobotics.spark.config.SparkMaxConfig;
 
 import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -32,8 +33,8 @@ import frc.robot.Constants;
  */
 public class Elbow extends SubsystemBase {
 
-  private final SparkFlex m_motor = new SparkFlex(Constants.Elbow.kMotorId, MotorType.kBrushless);
-  private final SparkFlexConfig m_config = new SparkFlexConfig();
+  private final SparkMax m_motor = new SparkMax(Constants.Elbow.kMotorId, MotorType.kBrushless);
+  private final SparkMaxConfig m_config = new SparkMaxConfig();
   private final SparkClosedLoopController m_controller = m_motor.getClosedLoopController();
   private final RelativeEncoder m_encoder = m_motor.getEncoder();
 
@@ -45,11 +46,13 @@ public class Elbow extends SubsystemBase {
   private double m_maxOutput = Constants.Elbow.kMaxOutput;
 
   private double m_targetDeg;
+  private final Debouncer m_stallDebouncer = new Debouncer(Constants.Elbow.kStallDebounceSec);
 
   public Elbow() {
     m_config
         .inverted(Constants.Elbow.kInverted)
         .idleMode(IdleMode.kBrake)
+        .closedLoopRampRate(0.25)
         .smartCurrentLimit(Constants.Elbow.kCurrentLimitAmps);
 
     // Encoder -> degrees and degrees/second
@@ -60,9 +63,9 @@ public class Elbow extends SubsystemBase {
     // Soft limits (in degrees, thanks to the conversion above)
     m_config.softLimit
         .forwardSoftLimit(Constants.Elbow.kMaxAngleDeg)
-        .forwardSoftLimitEnabled(true)
+        .forwardSoftLimitEnabled(Constants.Elbow.kEnableSoftLimits)
         .reverseSoftLimit(Constants.Elbow.kMinAngleDeg)
-        .reverseSoftLimitEnabled(true);
+        .reverseSoftLimitEnabled(Constants.Elbow.kEnableSoftLimits);
 
     m_config.closedLoop.feedbackSensor(FeedbackSensor.kPrimaryEncoder);
     applyPIDToConfig();
@@ -132,9 +135,13 @@ public class Elbow extends SubsystemBase {
   //  CONTROL
   // ===================================================================
 
-  /** Sets the target angle in degrees (clamped to the min/max). The PID holds it. */
+  /** Sets the target angle in degrees (clamped to min/max when soft limits are enabled). */
   public void setAngle(double degrees) {
-    m_targetDeg = MathUtil.clamp(degrees, Constants.Elbow.kMinAngleDeg, Constants.Elbow.kMaxAngleDeg);
+    if (Constants.Elbow.kEnableSoftLimits) {
+      m_targetDeg = MathUtil.clamp(degrees, Constants.Elbow.kMinAngleDeg, Constants.Elbow.kMaxAngleDeg);
+    } else {
+      m_targetDeg = degrees;
+    }
   }
 
   /** Holds wherever the elbow is right now. */
@@ -189,6 +196,19 @@ public class Elbow extends SubsystemBase {
     // If someone moves the arm while disabled, don't snap back to an old target on enable.
     if (DriverStation.isDisabled()) {
       m_targetDeg = getAngle();
+      m_stallDebouncer.calculate(false);
+    } else {
+      boolean stalling =
+          m_motor.getOutputCurrent() >= Constants.Elbow.kStallCurrentAmps
+              && Math.abs(getVelocityDegPerSec()) <= Constants.Elbow.kStallVelDegPerSec;
+      if (m_stallDebouncer.calculate(stalling)) {
+        m_targetDeg = getAngle();
+      }
+    }
+
+    if (Constants.Elbow.kEnableSoftLimits) {
+      m_targetDeg =
+          MathUtil.clamp(m_targetDeg, Constants.Elbow.kMinAngleDeg, Constants.Elbow.kMaxAngleDeg);
     }
 
     // Gravity feedforward: strongest when the arm is horizontal (0 deg = horizontal).

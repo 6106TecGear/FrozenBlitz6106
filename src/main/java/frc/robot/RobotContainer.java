@@ -69,16 +69,19 @@ public class RobotContainer {
    * predicate.
    */
   private void configureBindings() {
-    // ---------------- ELBOW (Extreme 3D) ----------------
-    // Joystick Y moves the elbow target (PID holds it when you let go). Push
-    // forward = angle up.
-    // If it goes the wrong way, put a minus sign: () -> -m_controller.joyY()
-    m_elbow.setDefaultCommand(new ElbowManualCommand(m_elbow, m_controller::joyY));
+    // ---------------- ELBOW (Extreme 3D base buttons 7/8 - slow & safe) ----------------
+    // Hold button 7 to raise slowly (20 deg/s), button 8 to lower slowly; PID holds when released.
+    m_elbow.setDefaultCommand(
+        new ElbowManualCommand(
+            m_elbow,
+            () ->
+                (m_controller.joyButtonHeld(7) ? 1.0 : 0.0)
+                    - (m_controller.joyButtonHeld(8) ? 1.0 : 0.0)));
 
-    // Handle buttons: preset angles
-    new Trigger(() -> m_controller.joyButtonHeld(3)).onTrue(m_elbow.stowCommand());
-    new Trigger(() -> m_controller.joyButtonHeld(4)).onTrue(m_elbow.midCommand());
-    new Trigger(() -> m_controller.joyButtonHeld(5)).onTrue(m_elbow.highCommand());
+    // Presets disabled during initial slow testing (re-enable after verifying 0..180 travel):
+    // new Trigger(() -> m_controller.joyButtonHeld(3)).onTrue(m_elbow.stowCommand());
+    // new Trigger(() -> m_controller.joyButtonHeld(4)).onTrue(m_elbow.midCommand());
+    // new Trigger(() -> m_controller.joyButtonHeld(5)).onTrue(m_elbow.highCommand());
 
     // ---------------- CLIMBER (Xbox) ----------------
     // NOTE: no default command on the climber while testing from
@@ -95,14 +98,12 @@ public class RobotContainer {
       new Trigger(m_controller::bHeld).onTrue(m_climber.stowCommand());
     }
 
-    // ---------------- ELEVATOR (Logitech Extreme 3D Pro POV Hat - modo rueditas de
-    // bici) ----------------
-    // Hold Hat Up to raise slowly, Hat Down to lower slowly. Stops automatically on
-    // chain stop.
-    new Trigger(m_controller::joyHatUp)
-        .whileTrue(m_elevator.openLoopTestCommand(() -> Constants.ElevatorConstants.kTestUpDutyCycle));
-    new Trigger(m_controller::joyHatDown)
-        .whileTrue(m_elevator.openLoopTestCommand(() -> Constants.ElevatorConstants.kTestDownDutyCycle));
+    // ---------------- ELEVATOR (Logitech Extreme 3D Pro POV Hat - Profiled PID + kG hold) ----------------
+    // Hold Hat Up to raise smoothly, Hat Down to lower smoothly; PID + kG holds height when released.
+    m_elevator.setDefaultCommand(
+        m_elevator.manualCommand(
+            () -> (m_controller.joyHatUp() ? 1.0 : 0.0) - (m_controller.joyHatDown() ? 1.0 : 0.0),
+            () -> 1.0));
 
     // ---------------- SWERVE (Logitech Extreme 3D Pro - Field Oriented) ----------------
     // Forward/Back = joyY, Strafe = -joyX, Rotate = -joyTwist, Speed limit = base slider (25%..100%)
@@ -119,9 +120,10 @@ public class RobotContainer {
               return new ChassisSpeeds(vx, vy, omega);
             }));
 
-    // Thumb button (2) zeroes the gyro; button 6 locks wheels in X-stance
+    // Thumb button (2) zeroes the gyro; button 6 locks wheels in X-stance; trigger (1) aligns all wheels forward
     new Trigger(m_controller::joyThumbHeld).onTrue(m_swerve.zeroGyroCommand());
     new Trigger(() -> m_controller.joyButtonHeld(6)).whileTrue(m_swerve.lockCommand());
+    new Trigger(m_controller::joyTriggerHeld).whileTrue(m_swerve.alignForwardCommand());
 
     // ---------------- VISION (Limelight 3) ----------------
     // Once the Swerve has a drive method, hold A to rotate toward the AprilTag:
